@@ -76,6 +76,17 @@
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.branch:hover,
+.event:hover {
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-float);
+  transform: translateY(-1px);
 }
 
 .eventYear {

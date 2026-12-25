@@ -10,7 +10,7 @@ import {
 import { getLivePerson } from "@archive";
 
 export const CARD_WIDTH = 220;
-export const CARD_HEIGHT = 92;
+export const CARD_HEIGHT = 108;
 export const NODE_GAP_X = 28;
 export const NODE_GAP_Y = 84;
 

@@ -103,11 +103,22 @@
 .chip {
   min-height: 34px;
   padding: 0 12px;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--bg-panel);
   cursor: pointer;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.chip:hover {
+  border-color: var(--color-accent);
+  background: var(--color-bg-secondary);
 }
 
 .emptyRelatives {

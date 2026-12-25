@@ -64,9 +64,13 @@ export const PersonCard = ({
         <span className={styles.role}>{role ?? model.branch}</span>
         <span className={styles.name}>{model.displayName}</span>
         <span className={styles.meta}>
-          {[model.years, model.maidenName ? `урожд. ${model.maidenName}` : ""]
+          {[
+            model.years,
+            model.maidenName ? `урожд. ${model.maidenName}` : "",
+            variant === "node" ? model.birthPlace : "",
+          ]
             .filter(Boolean)
-            .join(" · ") || model.summary}
+            .join(" · ") || (variant === "catalog" ? model.summary : "")}
         </span>
       </span>
     </button>

@@ -130,7 +130,7 @@ export const TreePage = (): ReactElement => {
           </select>
         </div>
       )}
-      <div className={styles.stage}>
+      <div className={styles.stage} key={chartMode}>
         {chartMode === "fan" ? (
           <FanChart />
         ) : chartMode === "path" && layout.nodes.length === 0 ? (

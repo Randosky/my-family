@@ -68,6 +68,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  transition: grid-template-columns var(--duration-base) var(--ease-out);
 }
 
 .sidebar {

@@ -6,6 +6,7 @@
   place-items: start center;
   padding: 12vh 16px 16px;
   background: rgb(24 34 27 / 40%);
+  animation: overlay-in var(--duration-fast) var(--ease-out);
 }
 
 .dialog {
@@ -17,6 +18,29 @@
   border-radius: var(--radius-xl);
   background: var(--color-bg-surface);
   box-shadow: var(--shadow-float);
+  animation: dialog-in var(--duration-base) var(--ease-out);
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .closeRow {

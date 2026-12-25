@@ -38,6 +38,9 @@
 
 .node {
   position: absolute;
+  width: 220px;
+  height: 108px;
+  overflow: hidden;
 }
 
 .controls {

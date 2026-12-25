@@ -1,70 +1,91 @@
-/** Координаты Яндекс Карт: долгота, затем широта. */
-export type LngLat = [number, number];
+/** Координаты Яндекс Карт 2.1: широта, затем долгота. */
+export type LatLon = [number, number];
 
-/** Минимальный контракт карты, нужный странице мест. */
+/** Минимальный контракт карты JS API 2.1. */
 export type YandexMapInstance = {
-  addChild: (child: unknown) => void;
-  setLocation: (location: {
-    center?: LngLat;
-    zoom?: number;
-    bounds?: [LngLat, LngLat];
-    duration?: number;
-  }) => void;
+  geoObjects: {
+    add: (child: unknown) => void;
+  };
+  setBounds: (
+    bounds: [LatLon, LatLon],
+    options?: { checkZoomRange?: boolean; zoomMargin?: number; duration?: number },
+  ) => void;
+  setCenter: (
+    center: LatLon,
+    zoom?: number,
+    options?: { duration?: number },
+  ) => void;
   destroy: () => void;
 };
 
-/** Маркер с всплывающим окном из пакета default-ui-theme. */
-export type YandexDefaultMarker = {
-  update: (props: { popup?: { show?: boolean } }) => void;
+/** Метка с балуном. */
+export type YandexPlacemark = {
+  balloon: {
+    open: () => void;
+    close: () => void;
+  };
+  events: {
+    add: (eventName: string, handler: () => void) => void;
+  };
 };
 
-/** Конструктор маркера с popup. */
-export type YandexDefaultMarkerConstructor = new (props: {
-  coordinates: LngLat;
-  title?: string;
-  subtitle?: string;
-  onClick?: () => void;
-  popup?: {
-    show?: boolean;
-    position?: "top" | "right" | "bottom" | "left";
-    content: () => HTMLElement;
-  };
-}) => YandexDefaultMarker;
-
-/** Минимальный контракт JS API Яндекс Карт 3.0. */
+/** Минимальный контракт JS API Яндекс Карт 2.1. */
 export type YandexMapsApi = {
-  ready: Promise<void>;
-  import: (moduleName: string) => Promise<{
-    YMapDefaultMarker: YandexDefaultMarkerConstructor;
-  }>;
-  YMap: new (
+  ready: (callback: () => void) => void;
+  Map: new (
     element: HTMLElement,
-    props: { location: { center: LngLat; zoom: number } },
-    children?: unknown[],
+    state: { center: LatLon; zoom: number; controls?: string[] },
+    options?: { suppressMapOpenBlock?: boolean },
   ) => YandexMapInstance;
-  YMapDefaultSchemeLayer: new (props?: Record<string, never>) => unknown;
-  YMapDefaultFeaturesLayer: new (props?: Record<string, never>) => unknown;
+  Placemark: new (
+    coordinates: LatLon,
+    properties?: {
+      balloonContentHeader?: string;
+      balloonContentBody?: string;
+      hintContent?: string;
+    },
+    options?: {
+      preset?: string;
+      iconColor?: string;
+    },
+  ) => YandexPlacemark;
 };
 
 declare global {
   interface Window {
-    ymaps3?: YandexMapsApi;
+    ymaps?: YandexMapsApi;
   }
 }
 
-const SCRIPT_ID = "yandex-maps-v3";
+const SCRIPT_ID = "yandex-maps-v21";
 
 let loader: Promise<YandexMapsApi> | null = null;
 
 /**
- * Загружает JS API Яндекс Карт один раз на страницу.
+ * Экранирует текст для содержимого балуна.
+ *
+ * @param {string} value Исходная строка.
+ * @returns {string} Безопасный HTML-текст.
+ */
+export const escapeMapText = (value: string): string => {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+};
+
+/**
+ * Загружает JS API Яндекс Карт 2.1 один раз на страницу.
  *
  * @param {string} apiKey Ключ JavaScript API.
- * @returns {Promise<YandexMapsApi>} Готовый объект ymaps3.
+ * @returns {Promise<YandexMapsApi>} Готовый объект ymaps.
  */
 export const loadYandexMaps = (apiKey: string): Promise<YandexMapsApi> => {
-  if (window.ymaps3) {
-    return window.ymaps3.ready.then(() => window.ymaps3 as YandexMapsApi);
+  if (window.ymaps) {
+    return new Promise((resolve) => {
+      window.ymaps?.ready(() => resolve(window.ymaps as YandexMapsApi));
+    });
   }
 
   if (loader) {
@@ -74,16 +95,21 @@ export const loadYandexMaps = (apiKey: string): Promise<YandexMapsApi> => {
   loader = new Promise((resolve, reject) => {
     const existing = document.getElementById(SCRIPT_ID);
 
-    if (existing) {
-      existing.addEventListener("load", () => {
-        if (!window.ymaps3) {
-          reject(new Error("JS API Яндекс Карт не инициализировался"));
-          return;
-        }
+    const finish = (): void => {
+      if (!window.ymaps) {
+        loader = null;
+        reject(new Error("JS API Яндекс Карт не инициализировался"));
+        return;
+      }
 
-        window.ymaps3.ready
-          .then(() => resolve(window.ymaps3 as YandexMapsApi))
-          .catch(reject);
+      window.ymaps.ready(() => resolve(window.ymaps as YandexMapsApi));
+    };
+
+    if (existing) {
+      existing.addEventListener("load", finish);
+      existing.addEventListener("error", () => {
+        loader = null;
+        reject(new Error("Не удалось загрузить JS API Яндекс Карт"));
       });
       return;
     }
@@ -91,21 +117,8 @@ export const loadYandexMaps = (apiKey: string): Promise<YandexMapsApi> => {
     const script = document.createElement("script");
     script.id = SCRIPT_ID;
     script.async = true;
-    script.src = `https://api-maps.yandex.ru/v3/?apikey=${encodeURIComponent(apiKey)}&lang=ru_RU`;
-    script.onload = () => {
-      if (!window.ymaps3) {
-        loader = null;
-        reject(new Error("JS API Яндекс Карт не инициализировался"));
-        return;
-      }
-
-      window.ymaps3.ready
-        .then(() => resolve(window.ymaps3 as YandexMapsApi))
-        .catch((error) => {
-          loader = null;
-          reject(error);
-        });
-    };
+    script.src = `https://api-maps.yandex.ru/2.1/?apikey=${encodeURIComponent(apiKey)}&lang=ru_RU`;
+    script.onload = finish;
     script.onerror = () => {
       loader = null;
       reject(new Error("Не удалось загрузить JS API Яндекс Карт"));
@@ -119,25 +132,25 @@ export const loadYandexMaps = (apiKey: string): Promise<YandexMapsApi> => {
 /**
  * Считает рамку карты по списку точек с небольшим запасом.
  *
- * @param {LngLat[]} points Точки в порядке долгота-широта.
- * @returns {[LngLat, LngLat] | null} Границы либо null, если точек нет.
+ * @param {LatLon[]} points Точки в порядке широта-долгота.
+ * @returns {[LatLon, LatLon] | null} Границы либо null, если точек нет.
  */
-export const getPointsBounds = (points: LngLat[]): [LngLat, LngLat] | null => {
+export const getPointsBounds = (points: LatLon[]): [LatLon, LatLon] | null => {
   if (points.length === 0) {
     return null;
   }
 
-  const lons = points.map(([lon]) => lon);
-  const lats = points.map(([, lat]) => lat);
-  const minLon = Math.min(...lons);
-  const maxLon = Math.max(...lons);
+  const lats = points.map(([lat]) => lat);
+  const lons = points.map(([, lon]) => lon);
   const minLat = Math.min(...lats);
   const maxLat = Math.max(...lats);
-  const lonPad = Math.max((maxLon - minLon) * 0.18, 0.35);
+  const minLon = Math.min(...lons);
+  const maxLon = Math.max(...lons);
   const latPad = Math.max((maxLat - minLat) * 0.18, 0.25);
+  const lonPad = Math.max((maxLon - minLon) * 0.18, 0.35);
 
   return [
-    [minLon - lonPad, minLat - latPad],
-    [maxLon + lonPad, maxLat + latPad],
+    [minLat - latPad, minLon - lonPad],
+    [maxLat + latPad, maxLon + lonPad],
   ];
 };

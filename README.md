@@ -29,7 +29,7 @@ npm run dev
 cp .env.example .env.local
 ```
 
-В `.env.local` задайте `VITE_YANDEX_MAPS_API_KEY`. Ключ JavaScript API работает в браузере, поэтому в кабинете Яндекса ограничьте его по HTTP Referer: `localhost` и боевой домен.
+В `.env.local` задайте `VITE_YANDEX_MAPS_API_KEY`. Сайт подключает JavaScript API 2.1. Ключ работает в браузере, поэтому в кабинете Яндекса ограничьте его по HTTP Referer: `localhost` и `family.randosky.ru`. Поле ограничения по IP для карты на сайте лучше оставить пустым: запрос идёт с устройства посетителя. Секрет подписи запросов во фронтенд не кладётся.
 
 Полезные команды:
 
@@ -74,6 +74,7 @@ server {
 - конфигурация лежит в `wrangler.jsonc`: Worker отдаёт статику из `dist` и для клиентских маршрутов возвращает `index.html`
 - ключ карты добавляйте в **Settings → Build → Build variables and secrets**, не в Runtime variables: у Worker только статические файлы, runtime-переменные туда не записываются
 - имя переменной: `VITE_YANDEX_MAPS_API_KEY`
+- после смены ключа обновите эту Build variable и пересоберите Worker: ключ вшивается на этапе `vite build`
 
 Локальная проверка перед деплоем:
 

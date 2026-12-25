@@ -40,6 +40,8 @@
   --font-display: "Lora", "Times New Roman", serif;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 160ms;
+  --duration-base: 240ms;
   --shadow-float: 0 12px 32px rgb(24 34 27 / 12%);
 
   --z-base: 0;
@@ -111,6 +113,17 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+button,
+a,
+.navLink {
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 }
 
 a {

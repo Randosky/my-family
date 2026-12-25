@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import type { Place } from "@archive";
 import {
+  escapeMapText,
   getPointsBounds,
   loadYandexMaps,
-  type LngLat,
-  type YandexDefaultMarker,
+  type LatLon,
   type YandexMapInstance,
+  type YandexPlacemark,
 } from "../../lib/yandexMaps";
 import styles from "./FamilyMap.module.css";
 
@@ -31,36 +32,7 @@ const hasCoordinates = (place: Place): place is MappedPlace => {
 };
 
 /**
- * Собирает содержимое всплывающего окна места.
- *
- * @param {MappedPlace} place Место с координатами.
- * @param {(placeId: string) => void} onSelectPlace Обработчик выбора места.
- * @returns {HTMLElement} Узел popup.
- */
-const createPopupContent = (
-  place: MappedPlace,
-  onSelectPlace: (placeId: string) => void,
-): HTMLElement => {
-  const popup = document.createElement("div");
-  popup.className = styles.popup;
-
-  const title = document.createElement("strong");
-  title.textContent = place.name;
-
-  const text = document.createElement("p");
-  text.textContent = place.summary;
-
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = "Открыть место";
-  button.addEventListener("click", () => onSelectPlace(place.id));
-
-  popup.append(title, text, button);
-  return popup;
-};
-
-/**
- * Интерактивная Яндекс Карта с метками и всплывающими окнами.
+ * Интерактивная Яндекс Карта с метками и балунами.
  *
  * @param {FamilyMapProps} props Места, выбранная точка и обработчик выбора.
  * @returns {ReactElement} Контейнер карты.
@@ -72,12 +44,12 @@ export const FamilyMap = ({
 }: FamilyMapProps): ReactElement => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<YandexMapInstance | null>(null);
-  const markersRef = useRef<Map<string, YandexDefaultMarker>>(new Map());
+  const markersRef = useRef<Map<string, YandexPlacemark>>(new Map());
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const apiKey = import.meta.env.VITE_YANDEX_MAPS_API_KEY?.trim() ?? "";
   const mappedPlaces = useMemo(() => places.filter(hasCoordinates), [places]);
 
-  /** Создаёт карту, слои и метки с popup после загрузки JS API. */
+  /** Создаёт карту и метки после загрузки JS API 2.1. */
   useEffect(() => {
     const container = containerRef.current;
 
@@ -87,55 +59,60 @@ export const FamilyMap = ({
 
     let cancelled = false;
     let map: YandexMapInstance | null = null;
-    const markers = new Map<string, YandexDefaultMarker>();
+    const markers = new Map<string, YandexPlacemark>();
 
     const mountMap = async (): Promise<void> => {
       try {
-        const ymaps3 = await loadYandexMaps(apiKey);
-        const { YMapDefaultMarker } = await ymaps3.import(
-          "@yandex/ymaps3-default-ui-theme",
-        );
+        const ymaps = await loadYandexMaps(apiKey);
 
         if (cancelled || !containerRef.current) {
           return;
         }
 
-        const points = mappedPlaces.map((place) => [place.lon, place.lat] as LngLat);
-        const bounds = getPointsBounds(points);
-        map = new ymaps3.YMap(
+        const points = mappedPlaces.map((place) => [place.lat, place.lon] as LatLon);
+        map = new ymaps.Map(
           containerRef.current,
           {
-            location: {
-              center: points[0] ?? [58.9794, 53.4072],
-              zoom: 5,
-            },
+            center: points[0] ?? [53.4072, 58.9794],
+            zoom: 5,
+            controls: ["zoomControl"],
           },
-          [new ymaps3.YMapDefaultSchemeLayer(), new ymaps3.YMapDefaultFeaturesLayer()],
+          { suppressMapOpenBlock: true },
         );
 
         mappedPlaces.forEach((place) => {
-          const marker = new YMapDefaultMarker({
-            coordinates: [place.lon, place.lat],
-            title: place.name,
-            subtitle: place.region,
-            popup: {
-              show: false,
-              position: "top",
-              content: () => createPopupContent(place, onSelectPlace),
+          const marker = new ymaps.Placemark(
+            [place.lat, place.lon],
+            {
+              balloonContentHeader: escapeMapText(place.name),
+              balloonContentBody: escapeMapText(place.summary),
+              hintContent: escapeMapText(place.name),
             },
-            onClick: () => {
-              onSelectPlace(place.id);
-              markers.forEach((item, placeId) => {
-                item.update({ popup: { show: placeId === place.id } });
-              });
+            {
+              preset: "islands#circleDotIcon",
+              iconColor: "#28543d",
             },
+          );
+
+          marker.events.add("click", () => {
+            onSelectPlace(place.id);
+            markers.forEach((item, placeId) => {
+              if (placeId === place.id) {
+                item.balloon.open();
+                return;
+              }
+
+              item.balloon.close();
+            });
           });
           markers.set(place.id, marker);
-          map?.addChild(marker);
+          map?.geoObjects.add(marker);
         });
 
+        const bounds = getPointsBounds(points);
+
         if (bounds) {
-          map.setLocation({ bounds, duration: 0 });
+          map.setBounds(bounds, { checkZoomRange: true, zoomMargin: 36, duration: 0 });
         }
 
         markersRef.current = markers;
@@ -168,26 +145,27 @@ export const FamilyMap = ({
     }
 
     markersRef.current.forEach((marker, placeId) => {
-      marker.update({ popup: { show: placeId === selectedPlaceId } });
+      if (placeId === selectedPlaceId) {
+        marker.balloon.open();
+        return;
+      }
+
+      marker.balloon.close();
     });
 
     const selected = mappedPlaces.find((place) => place.id === selectedPlaceId);
 
     if (selected) {
-      map.setLocation({
-        center: [selected.lon, selected.lat],
-        zoom: 10,
-        duration: 300,
-      });
+      map.setCenter([selected.lat, selected.lon], 10, { duration: 300 });
       return;
     }
 
     const bounds = getPointsBounds(
-      mappedPlaces.map((place) => [place.lon, place.lat] as LngLat),
+      mappedPlaces.map((place) => [place.lat, place.lon] as LatLon),
     );
 
     if (bounds) {
-      map.setLocation({ bounds, duration: 300 });
+      map.setBounds(bounds, { checkZoomRange: true, zoomMargin: 36, duration: 300 });
     }
   }, [mappedPlaces, selectedPlaceId, status]);
 
@@ -209,7 +187,7 @@ export const FamilyMap = ({
       {status === "error" && (
         <p className={styles.status}>
           Не удалось загрузить Яндекс Карту. Проверьте ключ JavaScript API и ограничение
-          по HTTP Referer для family.randosky.ru.
+          по HTTP Referer для family.randosky.ru и localhost.
         </p>
       )}
     </div>
