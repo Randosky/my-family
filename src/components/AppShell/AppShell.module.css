@@ -1,0 +1,161 @@
+.page {
+  min-height: 100vh;
+  padding: 12px;
+  background: #141511;
+}
+
+.shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 24px);
+  overflow: hidden;
+  background: var(--bg-shell);
+  border-radius: var(--radius-shell);
+  box-shadow: var(--shadow);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px 8px;
+  z-index: 4;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.brandTitle {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.brandNote {
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.searchButton,
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  cursor: pointer;
+}
+
+.searchButton {
+  min-width: 148px;
+  justify-content: space-between;
+  color: var(--text-soft);
+}
+
+.main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.nav {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(255 253 248 / 92%);
+  z-index: 5;
+}
+
+.navLink {
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.navLinkActive {
+  background: #1c1e19;
+  color: #f6f3eb;
+}
+
+.privacy {
+  position: absolute;
+  top: 62px;
+  left: 22px;
+  max-width: 320px;
+  color: var(--text-soft);
+  font-size: 11px;
+  line-height: 1.4;
+  z-index: 4;
+}
+
+@media (max-width: 860px) {
+  .page {
+    padding: 0;
+  }
+
+  .shell {
+    min-height: 100vh;
+    border-radius: 0;
+  }
+
+  .header {
+    padding: 14px 14px 6px;
+  }
+
+  .brandTitle {
+    font-size: 24px;
+  }
+
+  .nav {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    justify-content: space-between;
+    overflow-x: auto;
+  }
+
+  .navLink {
+    padding: 8px 8px;
+    font-size: 12px;
+  }
+
+  .privacy {
+    display: none;
+  }
+
+  .searchButton span:first-child {
+    display: none;
+  }
+
+  .searchButton {
+    min-width: 40px;
+    justify-content: center;
+  }
+}
