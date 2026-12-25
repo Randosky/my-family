@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-export type ChartMode = "fan" | "pedigree";
+export type ChartMode = "fan" | "pedigree" | "family";
 
 export type ArchiveUiValue = {
   rootPersonId: string;

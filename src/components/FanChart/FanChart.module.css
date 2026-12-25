@@ -51,6 +51,27 @@
   pointer-events: none;
 }
 
+.hoverCard {
+  position: absolute;
+  left: 18px;
+  bottom: 78px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 280px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgb(255 253 248 / 96%);
+  pointer-events: none;
+}
+
+.hoverCard span {
+  color: var(--text-soft);
+  font-size: 13px;
+}
+
 .controls {
   position: absolute;
   right: 18px;
@@ -59,21 +80,31 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  z-index: 3;
+  z-index: 6;
 }
 
-.control,
-.select {
-  min-height: 40px;
-  padding: 0 12px;
+.segment {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: rgb(255 253 248 / 94%);
 }
 
 .control {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
   cursor: pointer;
   font-weight: 700;
+}
+
+.controlActive {
+  background: #1c1e19;
+  color: #f6f3eb;
 }
 
 @media (max-width: 860px) {

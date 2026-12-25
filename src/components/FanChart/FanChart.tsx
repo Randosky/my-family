@@ -2,9 +2,15 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { select } from "d3-selection";
 import { arc } from "d3-shape";
 import { zoom, zoomIdentity, type ZoomBehavior } from "d3-zoom";
-import { getPerson } from "@archive";
-import { buildFanSlots, getSlotLabelPoint, type FanSlot } from "../../lib/fanLayout";
-import { formatShortName } from "../../lib/format";
+import { getLivePerson } from "@archive";
+import {
+  buildFanSlots,
+  canFitSlotLabel,
+  getSlotLabelArc,
+  type FanSlot,
+} from "../../lib/fanLayout";
+import { formatLifeYears, formatShortName } from "../../lib/format";
+import { useArchiveData } from "../../state/useArchiveData";
 import { useArchiveUi } from "../../state/useArchiveUi";
 import styles from "./FanChart.module.css";
 import clsx from "clsx";
@@ -44,19 +50,19 @@ const getFitTransform = (
 ): { x: number; y: number; k: number } => {
   const outerRadius = INNER_HOLE + generations * RING_WIDTH;
   const scale = Math.min(
-    (width * 0.9) / (outerRadius * 2),
-    (height * 0.78) / outerRadius,
+    (width * 0.86) / (outerRadius * 2),
+    (height * 0.7) / outerRadius,
   );
 
   return {
     x: width / 2,
-    y: height * (width < 720 ? 0.7 : 0.86),
-    k: Math.max(0.45, scale),
+    y: height * (width < 720 ? 0.62 : 0.78),
+    k: Math.max(0.42, scale),
   };
 };
 
 /**
- * Возвращает подпись сектора, если она помещается.
+ * Возвращает короткую подпись сектора.
  *
  * @param {FanSlot} slot Сектор веера.
  * @returns {string} Текст подписи либо пустая строка.
@@ -67,14 +73,10 @@ const getSlotLabel = (slot: FanSlot): string => {
   }
 
   if (slot.generation <= 2) {
-    return formatShortName(slot.person);
+    return slot.person.givenName ?? formatShortName(slot.person);
   }
 
-  if (slot.generation === 3) {
-    return slot.person.givenName ?? slot.person.displayName;
-  }
-
-  return slot.person.familyName ?? slot.person.givenName ?? "";
+  return slot.person.givenName ?? slot.person.familyName ?? "";
 };
 
 /**
@@ -83,6 +85,7 @@ const getSlotLabel = (slot: FanSlot): string => {
  * @returns {ReactElement} Полотно веерного дерева.
  */
 export const FanChart = (): ReactElement => {
+  useArchiveData();
   const {
     rootPersonId,
     selectedPersonId,
@@ -97,14 +100,16 @@ export const FanChart = (): ReactElement => {
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const [transform, setTransform] = useState({ x: 0, y: 0, k: 1 });
   const [zoomPercent, setZoomPercent] = useState(100);
+  const [hoverPersonId, setHoverPersonId] = useState<string | null>(null);
 
   const slots = useMemo(
     () => buildFanSlots(rootPersonId, generations),
     [rootPersonId, generations],
   );
-  const rootPerson = getPerson(rootPersonId);
+  const rootPerson = getLivePerson(rootPersonId);
+  const hoverPerson = hoverPersonId ? getLivePerson(hoverPersonId) : undefined;
 
-  /** Подключает панорамирование, масштаб и повторную посадку при изменении размера. */
+  /** Подключает панорамирование и масштаб к SVG. */
   useEffect(() => {
     const svgElement = svgRef.current;
     const wrapElement = wrapRef.current;
@@ -116,6 +121,10 @@ export const FanChart = (): ReactElement => {
     const svg = select(svgElement);
     const zoomBehavior = zoom<SVGSVGElement, unknown>()
       .scaleExtent([0.35, 4])
+      .filter((event) => {
+        const target = event.target as Element | null;
+        return !target?.closest("button, select, input, a");
+      })
       .on("zoom", (event) => {
         setTransform({
           x: event.transform.x,
@@ -142,13 +151,7 @@ export const FanChart = (): ReactElement => {
 
     fit();
 
-    const observer = new ResizeObserver(() => {
-      fit();
-    });
-    observer.observe(wrapElement);
-
     return () => {
-      observer.disconnect();
       svg.on(".zoom", null);
     };
   }, [generations, rootPersonId]);
@@ -199,15 +202,21 @@ export const FanChart = (): ReactElement => {
         role="img"
         aria-label="Веерное дерево предков"
       >
+        <defs>
+          {slots.map((slot) => (
+            <path
+              key={`label-arc-${slot.key}`}
+              id={`label-arc-${slot.key}`}
+              d={getSlotLabelArc(slot)}
+            />
+          ))}
+        </defs>
         <g transform={`translate(${transform.x} ${transform.y}) scale(${transform.k})`}>
           {slots.map((slot) => {
             const path = arcGenerator(slot) ?? "";
-            const labelPoint = getSlotLabelPoint(slot);
             const isSelected = slot.person?.id === selectedPersonId;
-            const degrees = (labelPoint.angle * 180) / Math.PI;
-            const flip = labelPoint.angle > 0;
-            const rotation = flip ? degrees - 90 : degrees + 90;
             const label = getSlotLabel(slot);
+            const showLabel = canFitSlotLabel(slot, label);
 
             return (
               <g key={slot.key}>
@@ -219,6 +228,8 @@ export const FanChart = (): ReactElement => {
                     isSelected && styles.slotSelected,
                   )}
                   fill={slot.person ? BRANCH_FILL[slot.branch] : undefined}
+                  onMouseEnter={() => setHoverPersonId(slot.person?.id ?? null)}
+                  onMouseLeave={() => setHoverPersonId(null)}
                   onClick={() => {
                     if (slot.person) {
                       setSelectedPersonId(slot.person.id);
@@ -236,14 +247,15 @@ export const FanChart = (): ReactElement => {
                     {rootPerson.givenName ?? rootPerson.displayName}
                   </text>
                 )}
-                {label && (
-                  <text
-                    className={styles.label}
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    transform={`translate(${labelPoint.x} ${labelPoint.y}) rotate(${rotation})`}
-                  >
-                    {label}
+                {showLabel && (
+                  <text className={styles.label} dy={4}>
+                    <textPath
+                      href={`#label-arc-${slot.key}`}
+                      startOffset="50%"
+                      textAnchor="middle"
+                    >
+                      {label}
+                    </textPath>
                   </text>
                 )}
               </g>
@@ -251,30 +263,64 @@ export const FanChart = (): ReactElement => {
           })}
         </g>
       </svg>
+      {hoverPerson && (
+        <div className={styles.hoverCard} role="status">
+          <strong>{hoverPerson.displayName}</strong>
+          <span>{formatLifeYears(hoverPerson) || hoverPerson.summary}</span>
+        </div>
+      )}
       <div className={styles.controls}>
-        <select
-          className={styles.select}
-          id="generations-select"
-          value={generations}
-          onChange={(event) => setGenerations(Number(event.target.value))}
-        >
+        <div className={styles.segment} role="group" aria-label="Число поколений">
           {[3, 4, 5].map((value) => (
-            <option key={value} value={value}>
-              {value} поколений
-            </option>
+            <button
+              key={value}
+              type="button"
+              id={`generations-${value}`}
+              className={clsx(
+                styles.control,
+                generations === value && styles.controlActive,
+              )}
+              onClick={() => setGenerations(value)}
+            >
+              {value} пок.
+            </button>
           ))}
-        </select>
-        <select
-          className={styles.select}
-          id="chart-mode-select"
-          value={chartMode}
-          onChange={(event) =>
-            setChartMode(event.target.value === "pedigree" ? "pedigree" : "fan")
-          }
-        >
-          <option value="fan">Веер</option>
-          <option value="pedigree">Родословная схема</option>
-        </select>
+        </div>
+        <div className={styles.segment} role="group" aria-label="Вид дерева">
+          <button
+            type="button"
+            id="chart-mode-fan"
+            className={clsx(
+              styles.control,
+              chartMode === "fan" && styles.controlActive,
+            )}
+            onClick={() => setChartMode("fan")}
+          >
+            Веер
+          </button>
+          <button
+            type="button"
+            id="chart-mode-pedigree"
+            className={clsx(
+              styles.control,
+              chartMode === "pedigree" && styles.controlActive,
+            )}
+            onClick={() => setChartMode("pedigree")}
+          >
+            Схема
+          </button>
+          <button
+            type="button"
+            id="chart-mode-family"
+            className={clsx(
+              styles.control,
+              chartMode === "family" && styles.controlActive,
+            )}
+            onClick={() => setChartMode("family")}
+          >
+            Семья
+          </button>
+        </div>
         <button
           type="button"
           className={styles.control}

@@ -73,11 +73,16 @@ export const PedigreeChart = (): ReactElement => {
           id="pedigree-mode-select"
           value={chartMode}
           onChange={(event) =>
-            setChartMode(event.target.value === "pedigree" ? "pedigree" : "fan")
+            setChartMode(
+              event.target.value === "pedigree" || event.target.value === "family"
+                ? event.target.value
+                : "fan",
+            )
           }
         >
           <option value="fan">Веер</option>
           <option value="pedigree">Родословная схема</option>
+          <option value="family">Семья</option>
         </select>
       </div>
     </div>

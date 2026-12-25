@@ -47,6 +47,20 @@ export {
   sources,
 };
 
+export {
+  getArchiveData,
+  getArchiveVersion,
+  getLiveArtifact,
+  getLiveEvent,
+  getLivePerson,
+  getLivePlace,
+  getLiveSource,
+  readStoredArchive,
+  replaceArchiveData,
+  subscribeArchive,
+} from "./runtime";
+export type { ArchiveData } from "./runtime";
+
 const peopleById = new Map(people.map((person) => [person.id, person]));
 const placesById = new Map(places.map((place) => [place.id, place]));
 const sourcesById = new Map(sources.map((source) => [source.id, source]));

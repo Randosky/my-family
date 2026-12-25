@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactElement } from "react";
 import { Link, useParams } from "react-router";
-import { artifacts, getArtifact, getPerson, getSource } from "@archive";
+import { getLiveArtifact, getLivePerson, getLiveSource } from "@archive";
 import { formatFactStatus } from "../../lib/format";
+import { useArchiveData } from "../../state/useArchiveData";
 import { useArchiveUi } from "../../state/useArchiveUi";
 import styles from "../shared/pages.module.css";
 import clsx from "clsx";
@@ -20,18 +21,19 @@ const KIND_LABELS = {
  * @returns {ReactElement} Страница архива.
  */
 export const ArtifactsPage = (): ReactElement => {
+  const archive = useArchiveData();
   const { artifactId } = useParams();
   const { setSelectedPersonId } = useArchiveUi();
   const [kind, setKind] = useState<string>("all");
-  const selected = artifactId ? getArtifact(artifactId) : undefined;
+  const selected = artifactId ? getLiveArtifact(artifactId) : undefined;
 
   const visible = useMemo(() => {
     if (kind === "all") {
-      return artifacts;
+      return archive.artifacts;
     }
 
-    return artifacts.filter((artifact) => artifact.kind === kind);
-  }, [kind]);
+    return archive.artifacts.filter((artifact) => artifact.kind === kind);
+  }, [archive.artifacts, kind]);
 
   if (selected) {
     return (
@@ -56,7 +58,7 @@ export const ArtifactsPage = (): ReactElement => {
           )}
           <ul>
             {selected.personIds.map((personId) => {
-              const person = getPerson(personId);
+              const person = getLivePerson(personId);
 
               if (!person) {
                 return null;
@@ -74,7 +76,7 @@ export const ArtifactsPage = (): ReactElement => {
           <h2>Источники</h2>
           <ul>
             {selected.sourceIds.map((sourceId) => {
-              const source = getSource(sourceId);
+              const source = getLiveSource(sourceId);
               return source ? <li key={source.id}>{source.citation}</li> : null;
             })}
           </ul>

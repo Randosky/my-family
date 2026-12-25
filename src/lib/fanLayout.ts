@@ -133,3 +133,37 @@ export const getSlotLabelPoint = (
     angle,
   };
 };
+
+/**
+ * Строит дугу для подписи внутри сектора.
+ *
+ * @param {FanSlot} slot Сектор веера.
+ * @returns {string} SVG-путь дуги.
+ */
+export const getSlotLabelArc = (slot: FanSlot): string => {
+  const radius = (slot.innerRadius + slot.outerRadius) / 2;
+  const startX = Math.sin(slot.startAngle) * radius;
+  const startY = -Math.cos(slot.startAngle) * radius;
+  const endX = Math.sin(slot.endAngle) * radius;
+  const endY = -Math.cos(slot.endAngle) * radius;
+  const largeArc = slot.endAngle - slot.startAngle > Math.PI ? 1 : 0;
+
+  return `M ${startX} ${startY} A ${radius} ${radius} 0 ${largeArc} 1 ${endX} ${endY}`;
+};
+
+/**
+ * Проверяет, помещается ли подпись в сектор.
+ *
+ * @param {FanSlot} slot Сектор веера.
+ * @param {string} label Текст подписи.
+ * @returns {boolean} true, если текст можно показать внутри дуги.
+ */
+export const canFitSlotLabel = (slot: FanSlot, label: string): boolean => {
+  if (!label || slot.generation === 0) {
+    return false;
+  }
+
+  const radius = (slot.innerRadius + slot.outerRadius) / 2;
+  const arcLength = radius * (slot.endAngle - slot.startAngle);
+  return label.length * 6.4 < arcLength - 8;
+};

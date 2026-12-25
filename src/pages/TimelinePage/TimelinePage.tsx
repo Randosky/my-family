@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactElement } from "react";
-import { events, getPerson, people } from "@archive";
+import { getLivePerson } from "@archive";
 import { formatFactStatus } from "../../lib/format";
+import { useArchiveData } from "../../state/useArchiveData";
 import { useArchiveUi } from "../../state/useArchiveUi";
 import styles from "../shared/pages.module.css";
 
@@ -10,18 +11,19 @@ import styles from "../shared/pages.module.css";
  * @returns {ReactElement} Страница событий.
  */
 export const TimelinePage = (): ReactElement => {
+  const archive = useArchiveData();
   const { setSelectedPersonId } = useArchiveUi();
   const [personId, setPersonId] = useState("all");
 
   const visible = useMemo(() => {
-    const sorted = [...events].sort((left, right) => left.year - right.year);
+    const sorted = [...archive.events].sort((left, right) => left.year - right.year);
 
     if (personId === "all") {
       return sorted;
     }
 
     return sorted.filter((event) => event.personIds.includes(personId));
-  }, [personId]);
+  }, [archive.events, personId]);
 
   return (
     <div className={styles.page}>
@@ -38,7 +40,7 @@ export const TimelinePage = (): ReactElement => {
           onChange={(event) => setPersonId(event.target.value)}
         >
           <option value="all">Все люди</option>
-          {people.map((person) => (
+          {archive.people.map((person) => (
             <option key={person.id} value={person.id}>
               {person.displayName}
             </option>
@@ -55,7 +57,7 @@ export const TimelinePage = (): ReactElement => {
               <p>{formatFactStatus(event.status)}</p>
               <p>
                 {event.personIds.map((id) => {
-                  const person = getPerson(id);
+                  const person = getLivePerson(id);
 
                   if (!person) {
                     return null;

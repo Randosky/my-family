@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
-import { archiveMeta, bookChapters, getPerson, questions } from "@archive";
+import { getLivePerson } from "@archive";
+import { useArchiveData } from "../../state/useArchiveData";
 import { useArchiveUi } from "../../state/useArchiveUi";
 import styles from "../shared/pages.module.css";
 
@@ -9,6 +10,7 @@ import styles from "../shared/pages.module.css";
  * @returns {ReactElement} Страница истории.
  */
 export const SummaryPage = (): ReactElement => {
+  const archive = useArchiveData();
   const { setSelectedPersonId } = useArchiveUi();
 
   /**
@@ -18,11 +20,11 @@ export const SummaryPage = (): ReactElement => {
    */
   const downloadBook = (): void => {
     const markdown = [
-      `# ${archiveMeta.title}`,
+      `# ${archive.meta.title}`,
       "",
-      archiveMeta.privacyNotice,
+      archive.meta.privacyNotice,
       "",
-      ...bookChapters.flatMap((chapter) => [
+      ...archive.bookChapters.flatMap((chapter) => [
         `## ${chapter.title}`,
         "",
         ...chapter.paragraphs,
@@ -42,9 +44,9 @@ export const SummaryPage = (): ReactElement => {
   return (
     <div className={styles.page}>
       <div className={styles.book}>
-        <p className={styles.kicker}>{archiveMeta.subtitle}</p>
+        <p className={styles.kicker}>{archive.meta.subtitle}</p>
         <h1 className={styles.heading}>История семьи</h1>
-        <p className={styles.lead}>{archiveMeta.sourceNote}</p>
+        <p className={styles.lead}>{archive.meta.sourceNote}</p>
         <div className={styles.toolbar}>
           <button
             type="button"
@@ -56,13 +58,13 @@ export const SummaryPage = (): ReactElement => {
           </button>
         </div>
         <nav className={styles.toc} aria-label="Главы">
-          {bookChapters.map((chapter) => (
+          {archive.bookChapters.map((chapter) => (
             <a key={chapter.id} className={styles.chip} href={`#${chapter.id}`}>
               {chapter.title}
             </a>
           ))}
         </nav>
-        {bookChapters.map((chapter) => (
+        {archive.bookChapters.map((chapter) => (
           <article className={styles.chapter} id={chapter.id} key={chapter.id}>
             <p className={styles.kicker}>{chapter.kicker}</p>
             <h2>{chapter.title}</h2>
@@ -71,7 +73,7 @@ export const SummaryPage = (): ReactElement => {
             ))}
             <p>
               {chapter.personIds.map((personId) => {
-                const person = getPerson(personId);
+                const person = getLivePerson(personId);
 
                 if (!person) {
                   return null;
@@ -95,7 +97,7 @@ export const SummaryPage = (): ReactElement => {
         <article className={styles.chapter} id="open-questions">
           <p className={styles.kicker}>Рабочий список</p>
           <h2>Гипотезы и вопросы</h2>
-          {questions.map((question) => (
+          {archive.questions.map((question) => (
             <section key={question.id}>
               <h3>{question.title}</h3>
               <p>{question.detail}</p>

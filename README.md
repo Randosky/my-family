@@ -23,6 +23,14 @@ npm run dev
 
 Сайт откроется на адресе, который покажет Vite, обычно `http://localhost:5173`.
 
+Для Яндекс Карты скопируйте `.env.example` в `.env.local` и укажите ключ:
+
+```bash
+cp .env.example .env.local
+```
+
+В `.env.local` задайте `VITE_YANDEX_MAPS_API_KEY`. Ключ JavaScript API работает в браузере, поэтому в кабинете Яндекса ограничьте его по HTTP Referer: `localhost` и боевой домен.
+
 Полезные команды:
 
 ```bash
@@ -64,6 +72,8 @@ server {
 - команда сборки: `npm install && npm run build`
 - команда деплоя: `npx wrangler deploy`
 - конфигурация лежит в `wrangler.jsonc`: Worker отдаёт статику из `dist` и для клиентских маршрутов возвращает `index.html`
+- ключ карты добавляйте в **Settings → Build → Build variables and secrets**, не в Runtime variables: у Worker только статические файлы, runtime-переменные туда не записываются
+- имя переменной: `VITE_YANDEX_MAPS_API_KEY`
 
 Локальная проверка перед деплоем:
 
@@ -90,6 +100,21 @@ npx wrangler deploy --dry-run
 - хронология с фильтром по человеку;
 - схема мест семьи;
 - семейная книга и список открытых вопросов.
+
+## Админка
+
+Адрес: `/admin`.
+
+Пароль в репозиторий не кладётся. Посчитайте SHA-256 пароля и задайте хеш:
+
+```bash
+printf '%s' 'ваш-пароль' | sha256sum
+```
+
+Локально запишите хеш в `.env.local` как `VITE_ADMIN_PASSWORD_HASH`.
+На Cloudflare добавьте ту же переменную в **Settings → Build → Build variables and secrets**.
+
+Сейчас правки админки сохраняются в браузере через localStorage. Это удобно для проверки, но другие устройства эти правки не увидят, пока не появится серверное хранилище.
 
 ## Как пополнять архив
 

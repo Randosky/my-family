@@ -1,10 +1,11 @@
 import {
-  getPerson,
-  people,
-  relationships,
+  getArchiveData,
+  getLivePerson,
   type Person,
   type Relationship,
 } from "@archive";
+
+const getPerson = getLivePerson;
 
 /** Связи, которые можно показывать как установленные или исследовательские. */
 const VISIBLE_PARENT_STATUSES = new Set([
@@ -21,7 +22,7 @@ const VISIBLE_PARENT_STATUSES = new Set([
  * @returns {Relationship[]} Связи, где человек участвует.
  */
 export const getPersonRelationships = (personId: string): Relationship[] => {
-  return relationships.filter(
+  return getArchiveData().relationships.filter(
     (relationship) =>
       relationship.fromId === personId || relationship.toId === personId,
   );
@@ -38,7 +39,7 @@ export const getParents = (
   personId: string,
   includeHypotheses = false,
 ): { father?: Person; mother?: Person; others: Person[] } => {
-  const parentLinks = relationships.filter((relationship) => {
+  const parentLinks = getArchiveData().relationships.filter((relationship) => {
     if (relationship.type !== "parent" || relationship.toId !== personId) {
       return false;
     }
@@ -68,14 +69,14 @@ export const getParents = (
  * @returns {Person[]} Дети в порядке реестра.
  */
 export const getChildren = (personId: string): Person[] => {
-  const childIds = relationships
-    .filter(
+  const childIds = getArchiveData()
+    .relationships.filter(
       (relationship) =>
         relationship.type === "parent" && relationship.fromId === personId,
     )
     .map((relationship) => relationship.toId);
 
-  return people.filter((person) => childIds.includes(person.id));
+  return getArchiveData().people.filter((person) => childIds.includes(person.id));
 };
 
 /**
@@ -85,8 +86,8 @@ export const getChildren = (personId: string): Person[] => {
  * @returns {Person[]} Супруги.
  */
 export const getSpouses = (personId: string): Person[] => {
-  const spouseIds = relationships
-    .filter((relationship) => relationship.type === "spouse")
+  const spouseIds = getArchiveData()
+    .relationships.filter((relationship) => relationship.type === "spouse")
     .flatMap((relationship) => {
       if (relationship.fromId === personId) {
         return [relationship.toId];
@@ -99,7 +100,7 @@ export const getSpouses = (personId: string): Person[] => {
       return [];
     });
 
-  return people.filter((person) => spouseIds.includes(person.id));
+  return getArchiveData().people.filter((person) => spouseIds.includes(person.id));
 };
 
 /**
@@ -130,7 +131,29 @@ export const getSiblings = (personId: string): Person[] => {
     });
   });
 
-  return people.filter((person) => siblingIds.has(person.id));
+  return getArchiveData().people.filter((person) => siblingIds.has(person.id));
+};
+
+/**
+ * Возвращает братьев и сестёр родителей — тёть и дядь.
+ *
+ * @param {string} personId Идентификатор человека.
+ * @returns {Person[]} Тёти и дяди.
+ */
+export const getAuntsUncles = (personId: string): Person[] => {
+  const { father, mother, others } = getParents(personId, true);
+  const parentIds = [
+    father?.id,
+    mother?.id,
+    ...others.map((person) => person.id),
+  ].filter((id): id is string => Boolean(id));
+  const relativeIds = new Set<string>();
+
+  parentIds.forEach((parentId) => {
+    getSiblings(parentId).forEach((sibling) => relativeIds.add(sibling.id));
+  });
+
+  return getArchiveData().people.filter((person) => relativeIds.has(person.id));
 };
 
 /**
@@ -172,12 +195,13 @@ export const buildAhnentafel = (
  */
 export const searchPeople = (query: string): Person[] => {
   const normalized = query.trim().toLocaleLowerCase("ru");
+  const registry = getArchiveData().people;
 
   if (!normalized) {
-    return people;
+    return registry;
   }
 
-  return people.filter((person) => {
+  return registry.filter((person) => {
     const haystack = [
       person.displayName,
       person.maidenName,

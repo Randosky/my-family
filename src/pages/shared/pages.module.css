@@ -164,6 +164,17 @@
   background: var(--bg-panel);
 }
 
+.placeList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 18px;
+}
+
+.placeLinkActive {
+  font-weight: 700;
+}
+
 .book {
   max-width: 760px;
   margin: 0 auto;

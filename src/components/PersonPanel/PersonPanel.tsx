@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactElement } from "react";
 import { Link } from "react-router";
-import { artifacts, getPerson, getPlace, getSource, relationships } from "@archive";
+import { getArchiveData, getLivePerson, getLivePlace, getLiveSource } from "@archive";
 import {
+  getAuntsUncles,
   getChildren,
   getParents,
   getSiblings,
@@ -29,7 +30,7 @@ const TABS: Array<{ id: PanelTab; label: string }> = [
 export const PersonPanel = (): ReactElement | null => {
   const { selectedPersonId, setSelectedPersonId, showPersonInTree } = useArchiveUi();
   const [tab, setTab] = useState<PanelTab>("story");
-  const person = selectedPersonId ? getPerson(selectedPersonId) : undefined;
+  const person = selectedPersonId ? getLivePerson(selectedPersonId) : undefined;
 
   const family = useMemo(() => {
     if (!person) {
@@ -37,7 +38,7 @@ export const PersonPanel = (): ReactElement | null => {
     }
 
     const parents = getParents(person.id, true);
-    const parentLinks = relationships.filter(
+    const parentLinks = getArchiveData().relationships.filter(
       (relationship) =>
         relationship.type === "parent" && relationship.toId === person.id,
     );
@@ -47,6 +48,7 @@ export const PersonPanel = (): ReactElement | null => {
       parentLinks,
       spouses: getSpouses(person.id),
       siblings: getSiblings(person.id),
+      auntsUncles: getAuntsUncles(person.id),
       children: getChildren(person.id),
     };
   }, [person]);
@@ -55,8 +57,10 @@ export const PersonPanel = (): ReactElement | null => {
     return null;
   }
 
-  const birthPlace = person.birthPlaceId ? getPlace(person.birthPlaceId) : undefined;
-  const relatedArtifacts = artifacts.filter((artifact) =>
+  const birthPlace = person.birthPlaceId
+    ? getLivePlace(person.birthPlaceId)
+    : undefined;
+  const relatedArtifacts = getArchiveData().artifacts.filter((artifact) =>
     artifact.personIds.includes(person.id),
   );
 
@@ -199,7 +203,26 @@ export const PersonPanel = (): ReactElement | null => {
                 </li>
               ))}
               {family.siblings.length === 0 && (
-                <li className={styles.plainItem}>Сиблинги в реестре не указаны.</li>
+                <li className={styles.plainItem}>
+                  Братья и сёстры в реестре не указаны.
+                </li>
+              )}
+            </ul>
+            <h3 className={styles.sectionTitle}>Тёти и дяди</h3>
+            <ul className={styles.relList}>
+              {family.auntsUncles.map((relative) => (
+                <li key={relative.id}>
+                  <button
+                    type="button"
+                    className={styles.relButton}
+                    onClick={() => setSelectedPersonId(relative.id)}
+                  >
+                    {relative.displayName}
+                  </button>
+                </li>
+              ))}
+              {family.auntsUncles.length === 0 && (
+                <li className={styles.plainItem}>Тёти и дяди в реестре не указаны.</li>
               )}
             </ul>
             <h3 className={styles.sectionTitle}>Дети</h3>
@@ -224,7 +247,7 @@ export const PersonPanel = (): ReactElement | null => {
         {tab === "sources" && (
           <ul className={styles.plainList}>
             {person.sourceIds.map((sourceId) => {
-              const source = getSource(sourceId);
+              const source = getLiveSource(sourceId);
 
               if (!source) {
                 return null;
