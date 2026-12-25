@@ -59,6 +59,19 @@ server {
 }
 ```
 
+Для Cloudflare Workers Builds:
+
+- команда сборки: `npm install && npm run build`
+- команда деплоя: `npx wrangler deploy`
+- конфигурация лежит в `wrangler.jsonc`: Worker отдаёт статику из `dist` и для клиентских маршрутов возвращает `index.html`
+
+Локальная проверка перед деплоем:
+
+```bash
+npm run build
+npx wrangler deploy --dry-run
+```
+
 Для Cloudflare Pages:
 
 - команда сборки: `npm run build`
