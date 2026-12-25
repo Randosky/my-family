@@ -1,7 +1,9 @@
 import { useMemo, type ReactElement } from "react";
 import { buildAhnentafel } from "../../lib/familyGraph";
 import { formatLifeYears } from "../../lib/format";
+import { useArchiveData } from "../../state/useArchiveData";
 import { useArchiveUi } from "../../state/useArchiveUi";
+import { ChartToolbar } from "../ChartToolbar/ChartToolbar";
 import styles from "./PedigreeChart.module.css";
 
 /**
@@ -10,6 +12,7 @@ import styles from "./PedigreeChart.module.css";
  * @returns {ReactElement} Колонки родословной схемы.
  */
 export const PedigreeChart = (): ReactElement => {
+  const archive = useArchiveData();
   const {
     rootPersonId,
     generations,
@@ -26,10 +29,16 @@ export const PedigreeChart = (): ReactElement => {
       const end = 2 ** (generation + 1);
       return table.slice(start, end);
     });
-  }, [rootPersonId, generations]);
+  }, [rootPersonId, generations, archive.people, archive.relationships]);
 
   return (
     <div className={styles.wrap}>
+      <ChartToolbar
+        generations={generations}
+        chartMode={chartMode}
+        onGenerationsChange={setGenerations}
+        onChartModeChange={setChartMode}
+      />
       <div className={styles.board}>
         {columns.map((column, generation) => (
           <div className={styles.column} key={generation}>
@@ -54,36 +63,6 @@ export const PedigreeChart = (): ReactElement => {
             )}
           </div>
         ))}
-      </div>
-      <div className={styles.controls}>
-        <select
-          className={styles.select}
-          id="pedigree-generations-select"
-          value={generations}
-          onChange={(event) => setGenerations(Number(event.target.value))}
-        >
-          {[3, 4, 5].map((value) => (
-            <option key={value} value={value}>
-              {value} поколений
-            </option>
-          ))}
-        </select>
-        <select
-          className={styles.select}
-          id="pedigree-mode-select"
-          value={chartMode}
-          onChange={(event) =>
-            setChartMode(
-              event.target.value === "pedigree" || event.target.value === "family"
-                ? event.target.value
-                : "fan",
-            )
-          }
-        >
-          <option value="fan">Веер</option>
-          <option value="pedigree">Родословная схема</option>
-          <option value="family">Семья</option>
-        </select>
       </div>
     </div>
   );

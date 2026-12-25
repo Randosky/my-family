@@ -25,6 +25,13 @@ export type FanSlot = {
   branch: FanBranch;
 };
 
+/** Посадка подписи внутри сектора. */
+export type SlotLabelLayout = {
+  x: number;
+  y: number;
+  fits: boolean;
+};
+
 const BRANCH_BY_GRANDPARENT: FanBranch[] = [
   "paternalGrandfather",
   "paternalGrandmother",
@@ -135,35 +142,31 @@ export const getSlotLabelPoint = (
 };
 
 /**
- * Строит дугу для подписи внутри сектора.
- *
- * @param {FanSlot} slot Сектор веера.
- * @returns {string} SVG-путь дуги.
- */
-export const getSlotLabelArc = (slot: FanSlot): string => {
-  const radius = (slot.innerRadius + slot.outerRadius) / 2;
-  const startX = Math.sin(slot.startAngle) * radius;
-  const startY = -Math.cos(slot.startAngle) * radius;
-  const endX = Math.sin(slot.endAngle) * radius;
-  const endY = -Math.cos(slot.endAngle) * radius;
-  const largeArc = slot.endAngle - slot.startAngle > Math.PI ? 1 : 0;
-
-  return `M ${startX} ${startY} A ${radius} ${radius} 0 ${largeArc} 1 ${endX} ${endY}`;
-};
-
-/**
- * Проверяет, помещается ли подпись в сектор.
+ * Оценивает, помещается ли горизонтальная подпись в сектор.
  *
  * @param {FanSlot} slot Сектор веера.
  * @param {string} label Текст подписи.
- * @returns {boolean} true, если текст можно показать внутри дуги.
+ * @returns {SlotLabelLayout} Координаты и признак, что текст можно показать.
  */
-export const canFitSlotLabel = (slot: FanSlot, label: string): boolean => {
+export const getSlotLabelLayout = (slot: FanSlot, label: string): SlotLabelLayout => {
+  const point = getSlotLabelPoint(slot);
+
   if (!label || slot.generation === 0) {
-    return false;
+    return { x: point.x, y: point.y, fits: false };
   }
 
+  const span = slot.endAngle - slot.startAngle;
   const radius = (slot.innerRadius + slot.outerRadius) / 2;
-  const arcLength = radius * (slot.endAngle - slot.startAngle);
-  return label.length * 6.4 < arcLength - 8;
+  const radial = slot.outerRadius - slot.innerRadius;
+  const tangential = radius * span;
+  const horizontalRoom =
+    Math.abs(Math.sin(point.angle)) * radial * 0.86 +
+    Math.abs(Math.cos(point.angle)) * tangential * 0.72;
+  const estimatedWidth = label.length * 7.2;
+
+  return {
+    x: point.x,
+    y: point.y,
+    fits: estimatedWidth + 8 < horizontalRoom && radial >= 28,
+  };
 };

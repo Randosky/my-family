@@ -9,6 +9,7 @@ import {
   getSpouses,
 } from "../../lib/familyGraph";
 import { formatFactStatus, formatInitials, formatLifeYears } from "../../lib/format";
+import { useArchiveData } from "../../state/useArchiveData";
 import { useArchiveUi } from "../../state/useArchiveUi";
 import styles from "./PersonPanel.module.css";
 import clsx from "clsx";
@@ -28,6 +29,7 @@ const TABS: Array<{ id: PanelTab; label: string }> = [
  * @returns {ReactElement | null} Панель либо ничего, если человек не найден.
  */
 export const PersonPanel = (): ReactElement | null => {
+  const archive = useArchiveData();
   const { selectedPersonId, setSelectedPersonId, showPersonInTree } = useArchiveUi();
   const [tab, setTab] = useState<PanelTab>("story");
   const person = selectedPersonId ? getLivePerson(selectedPersonId) : undefined;
@@ -51,7 +53,7 @@ export const PersonPanel = (): ReactElement | null => {
       auntsUncles: getAuntsUncles(person.id),
       children: getChildren(person.id),
     };
-  }, [person]);
+  }, [person, archive.relationships, archive.people]);
 
   if (!person || !family) {
     return null;

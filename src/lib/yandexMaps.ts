@@ -13,9 +13,30 @@ export type YandexMapInstance = {
   destroy: () => void;
 };
 
+/** Маркер с всплывающим окном из пакета default-ui-theme. */
+export type YandexDefaultMarker = {
+  update: (props: { popup?: { show?: boolean } }) => void;
+};
+
+/** Конструктор маркера с popup. */
+export type YandexDefaultMarkerConstructor = new (props: {
+  coordinates: LngLat;
+  title?: string;
+  subtitle?: string;
+  onClick?: () => void;
+  popup?: {
+    show?: boolean;
+    position?: "top" | "right" | "bottom" | "left";
+    content: () => HTMLElement;
+  };
+}) => YandexDefaultMarker;
+
 /** Минимальный контракт JS API Яндекс Карт 3.0. */
 export type YandexMapsApi = {
   ready: Promise<void>;
+  import: (moduleName: string) => Promise<{
+    YMapDefaultMarker: YandexDefaultMarkerConstructor;
+  }>;
   YMap: new (
     element: HTMLElement,
     props: { location: { center: LngLat; zoom: number } },
@@ -23,13 +44,6 @@ export type YandexMapsApi = {
   ) => YandexMapInstance;
   YMapDefaultSchemeLayer: new (props?: Record<string, never>) => unknown;
   YMapDefaultFeaturesLayer: new (props?: Record<string, never>) => unknown;
-  YMapMarker: new (
-    props: {
-      coordinates: LngLat;
-      onClick?: () => void;
-    },
-    element: HTMLElement,
-  ) => unknown;
 };
 
 declare global {

@@ -4,6 +4,7 @@ import { formatFactStatus } from "../../lib/format";
 import { useArchiveData } from "../../state/useArchiveData";
 import { useArchiveUi } from "../../state/useArchiveUi";
 import styles from "../shared/pages.module.css";
+import clsx from "clsx";
 
 /**
  * Вертикальная хронология семейных событий.
@@ -33,19 +34,25 @@ export const TimelinePage = (): ReactElement => {
         внесены как факты.
       </p>
       <div className={styles.toolbar}>
-        <select
-          className={styles.filter}
-          id="timeline-person-filter"
-          value={personId}
-          onChange={(event) => setPersonId(event.target.value)}
+        <button
+          type="button"
+          id="timeline-filter-all"
+          className={clsx(styles.chip, personId === "all" && styles.chipActive)}
+          onClick={() => setPersonId("all")}
         >
-          <option value="all">Все люди</option>
-          {archive.people.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.displayName}
-            </option>
-          ))}
-        </select>
+          Все люди
+        </button>
+        {archive.people.map((person) => (
+          <button
+            key={person.id}
+            type="button"
+            id={`timeline-filter-${person.id}`}
+            className={clsx(styles.chip, personId === person.id && styles.chipActive)}
+            onClick={() => setPersonId(person.id)}
+          >
+            {person.givenName ?? person.displayName}
+          </button>
+        ))}
       </div>
       <div className={styles.timeline}>
         {visible.map((event) => (
@@ -68,7 +75,7 @@ export const TimelinePage = (): ReactElement => {
                       key={id}
                       type="button"
                       onClick={() => setSelectedPersonId(id)}
-                      style={{ marginRight: 8 }}
+                      style={{ marginRight: 8, marginBottom: 8 }}
                     >
                       {person.displayName}
                     </button>

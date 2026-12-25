@@ -55,8 +55,11 @@ export {
   getLivePerson,
   getLivePlace,
   getLiveSource,
+  getSeedArchive,
+  isArchiveData,
   readStoredArchive,
   replaceArchiveData,
+  resetArchiveData,
   subscribeArchive,
 } from "./runtime";
 export type { ArchiveData } from "./runtime";

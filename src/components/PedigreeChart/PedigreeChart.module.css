@@ -1,9 +1,11 @@
 .wrap {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
   overflow: auto;
-  padding: 24px 24px 96px;
+  padding: 8px 18px 78px;
 }
 
 .board {
@@ -47,21 +49,4 @@
 .meta {
   color: var(--text-soft);
   font-size: 12px;
-}
-
-.controls {
-  position: sticky;
-  bottom: 72px;
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.select {
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgb(255 253 248 / 94%);
 }

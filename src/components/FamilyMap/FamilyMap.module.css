@@ -64,6 +64,30 @@
   white-space: nowrap;
 }
 
+.popup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 260px;
+  color: #1c1e19;
+}
+
+.popup p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.popup button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #1c1e19;
+  color: #f6f3eb;
+  cursor: pointer;
+  font-weight: 700;
+}
+
 @media (max-width: 860px) {
   .wrap {
     min-height: 380px;

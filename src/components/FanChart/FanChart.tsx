@@ -3,12 +3,8 @@ import { select } from "d3-selection";
 import { arc } from "d3-shape";
 import { zoom, zoomIdentity, type ZoomBehavior } from "d3-zoom";
 import { getLivePerson } from "@archive";
-import {
-  buildFanSlots,
-  canFitSlotLabel,
-  getSlotLabelArc,
-  type FanSlot,
-} from "../../lib/fanLayout";
+import { buildFanSlots, getSlotLabelLayout, type FanSlot } from "../../lib/fanLayout";
+import { getAuntsUncles, getSiblings } from "../../lib/familyGraph";
 import { formatLifeYears, formatShortName } from "../../lib/format";
 import { useArchiveData } from "../../state/useArchiveData";
 import { useArchiveUi } from "../../state/useArchiveUi";
@@ -50,13 +46,13 @@ const getFitTransform = (
 ): { x: number; y: number; k: number } => {
   const outerRadius = INNER_HOLE + generations * RING_WIDTH;
   const scale = Math.min(
-    (width * 0.86) / (outerRadius * 2),
-    (height * 0.7) / outerRadius,
+    (width * 0.9) / (outerRadius * 2),
+    (height * 0.78) / outerRadius,
   );
 
   return {
     x: width / 2,
-    y: height * (width < 720 ? 0.62 : 0.78),
+    y: height * (width < 720 ? 0.7 : 0.86),
     k: Math.max(0.42, scale),
   };
 };
@@ -85,16 +81,9 @@ const getSlotLabel = (slot: FanSlot): string => {
  * @returns {ReactElement} Полотно веерного дерева.
  */
 export const FanChart = (): ReactElement => {
-  useArchiveData();
-  const {
-    rootPersonId,
-    selectedPersonId,
-    generations,
-    setGenerations,
-    setSelectedPersonId,
-    setChartMode,
-    chartMode,
-  } = useArchiveUi();
+  const archive = useArchiveData();
+  const { rootPersonId, selectedPersonId, generations, setSelectedPersonId } =
+    useArchiveUi();
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
@@ -104,10 +93,12 @@ export const FanChart = (): ReactElement => {
 
   const slots = useMemo(
     () => buildFanSlots(rootPersonId, generations),
-    [rootPersonId, generations],
+    [rootPersonId, generations, archive.people, archive.relationships],
   );
   const rootPerson = getLivePerson(rootPersonId);
   const hoverPerson = hoverPersonId ? getLivePerson(hoverPersonId) : undefined;
+  const siblings = getSiblings(rootPersonId);
+  const auntsUncles = getAuntsUncles(rootPersonId);
 
   /** Подключает панорамирование и масштаб к SVG. */
   useEffect(() => {
@@ -150,8 +141,11 @@ export const FanChart = (): ReactElement => {
     };
 
     fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(wrapElement);
 
     return () => {
+      observer.disconnect();
       svg.on(".zoom", null);
     };
   }, [generations, rootPersonId]);
@@ -195,154 +189,128 @@ export const FanChart = (): ReactElement => {
   };
 
   return (
-    <div className={styles.wrap} ref={wrapRef}>
-      <svg
-        className={styles.svg}
-        ref={svgRef}
-        role="img"
-        aria-label="Веерное дерево предков"
-      >
-        <defs>
-          {slots.map((slot) => (
-            <path
-              key={`label-arc-${slot.key}`}
-              id={`label-arc-${slot.key}`}
-              d={getSlotLabelArc(slot)}
-            />
-          ))}
-        </defs>
-        <g transform={`translate(${transform.x} ${transform.y}) scale(${transform.k})`}>
-          {slots.map((slot) => {
-            const path = arcGenerator(slot) ?? "";
-            const isSelected = slot.person?.id === selectedPersonId;
-            const label = getSlotLabel(slot);
-            const showLabel = canFitSlotLabel(slot, label);
+    <div className={styles.page}>
+      <div className={styles.wrap} ref={wrapRef}>
+        <svg
+          className={styles.svg}
+          ref={svgRef}
+          role="img"
+          aria-label="Веерное дерево предков"
+        >
+          <defs>
+            {slots.map((slot) => (
+              <clipPath key={`clip-${slot.key}`} id={`clip-${slot.key}`}>
+                <path d={arcGenerator(slot) ?? ""} />
+              </clipPath>
+            ))}
+          </defs>
+          <g
+            transform={`translate(${transform.x} ${transform.y}) scale(${transform.k})`}
+          >
+            {slots.map((slot) => {
+              const path = arcGenerator(slot) ?? "";
+              const isSelected = slot.person?.id === selectedPersonId;
+              const label = getSlotLabel(slot);
+              const layout = getSlotLabelLayout(slot, label);
 
-            return (
-              <g key={slot.key}>
-                <path
-                  d={path}
-                  className={clsx(
-                    styles.slot,
-                    !slot.person && styles.slotUnknown,
-                    isSelected && styles.slotSelected,
-                  )}
-                  fill={slot.person ? BRANCH_FILL[slot.branch] : undefined}
-                  onMouseEnter={() => setHoverPersonId(slot.person?.id ?? null)}
-                  onMouseLeave={() => setHoverPersonId(null)}
-                  onClick={() => {
-                    if (slot.person) {
-                      setSelectedPersonId(slot.person.id);
-                    }
-                  }}
-                >
-                  <title>
-                    {slot.person
-                      ? slot.person.displayName
-                      : "Предок в этой позиции не установлен"}
-                  </title>
-                </path>
-                {slot.generation === 0 && rootPerson && (
-                  <text className={styles.rootLabel} textAnchor="middle" x={0} y={-22}>
-                    {rootPerson.givenName ?? rootPerson.displayName}
-                  </text>
-                )}
-                {showLabel && (
-                  <text className={styles.label} dy={4}>
-                    <textPath
-                      href={`#label-arc-${slot.key}`}
-                      startOffset="50%"
+              return (
+                <g key={slot.key}>
+                  <path
+                    d={path}
+                    className={clsx(
+                      styles.slot,
+                      !slot.person && styles.slotUnknown,
+                      isSelected && styles.slotSelected,
+                    )}
+                    fill={slot.person ? BRANCH_FILL[slot.branch] : undefined}
+                    onMouseEnter={() => setHoverPersonId(slot.person?.id ?? null)}
+                    onMouseLeave={() => setHoverPersonId(null)}
+                    onClick={() => {
+                      if (slot.person) {
+                        setSelectedPersonId(slot.person.id);
+                      }
+                    }}
+                  >
+                    <title>
+                      {slot.person
+                        ? slot.person.displayName
+                        : "Предок в этой позиции не установлен"}
+                    </title>
+                  </path>
+                  {slot.generation === 0 && rootPerson && (
+                    <text
+                      className={styles.rootLabel}
                       textAnchor="middle"
+                      x={0}
+                      y={-18}
+                    >
+                      {rootPerson.givenName ?? rootPerson.displayName}
+                    </text>
+                  )}
+                  {layout.fits && (
+                    <text
+                      className={styles.label}
+                      x={layout.x}
+                      y={layout.y}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      clipPath={`url(#clip-${slot.key})`}
                     >
                       {label}
-                    </textPath>
-                  </text>
-                )}
-              </g>
-            );
-          })}
-        </g>
-      </svg>
-      {hoverPerson && (
-        <div className={styles.hoverCard} role="status">
-          <strong>{hoverPerson.displayName}</strong>
-          <span>{formatLifeYears(hoverPerson) || hoverPerson.summary}</span>
-        </div>
-      )}
-      <div className={styles.controls}>
-        <div className={styles.segment} role="group" aria-label="Число поколений">
-          {[3, 4, 5].map((value) => (
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+        {hoverPerson && (
+          <div className={styles.hoverCard} role="status">
+            <strong>{hoverPerson.displayName}</strong>
+            <span>{formatLifeYears(hoverPerson) || hoverPerson.summary}</span>
+          </div>
+        )}
+      </div>
+      <div className={styles.relatives}>
+        <p className={styles.relativesTitle}>Рядом с выбранным человеком</p>
+        <div className={styles.chips}>
+          {siblings.map((person) => (
             <button
-              key={value}
+              key={person.id}
               type="button"
-              id={`generations-${value}`}
-              className={clsx(
-                styles.control,
-                generations === value && styles.controlActive,
-              )}
-              onClick={() => setGenerations(value)}
+              className={styles.chip}
+              id={`fan-sibling-${person.id}`}
+              onClick={() => setSelectedPersonId(person.id)}
             >
-              {value} пок.
+              Брат или сестра · {person.givenName ?? person.displayName}
             </button>
           ))}
+          {auntsUncles.map((person) => (
+            <button
+              key={person.id}
+              type="button"
+              className={styles.chip}
+              id={`fan-aunt-${person.id}`}
+              onClick={() => setSelectedPersonId(person.id)}
+            >
+              Тётя или дядя · {person.givenName ?? person.displayName}
+            </button>
+          ))}
+          {siblings.length === 0 && auntsUncles.length === 0 && (
+            <span className={styles.emptyRelatives}>
+              Братья, сёстры, тёти и дяди для этого человека в реестре не указаны.
+            </span>
+          )}
         </div>
-        <div className={styles.segment} role="group" aria-label="Вид дерева">
-          <button
-            type="button"
-            id="chart-mode-fan"
-            className={clsx(
-              styles.control,
-              chartMode === "fan" && styles.controlActive,
-            )}
-            onClick={() => setChartMode("fan")}
-          >
-            Веер
-          </button>
-          <button
-            type="button"
-            id="chart-mode-pedigree"
-            className={clsx(
-              styles.control,
-              chartMode === "pedigree" && styles.controlActive,
-            )}
-            onClick={() => setChartMode("pedigree")}
-          >
-            Схема
-          </button>
-          <button
-            type="button"
-            id="chart-mode-family"
-            className={clsx(
-              styles.control,
-              chartMode === "family" && styles.controlActive,
-            )}
-            onClick={() => setChartMode("family")}
-          >
-            Семья
-          </button>
-        </div>
-        <button
-          type="button"
-          className={styles.control}
-          id="zoom-out-button"
-          onClick={() => scaleBy(0.85)}
-        >
+      </div>
+      <div className={styles.zoomBar}>
+        <button type="button" className={styles.chip} onClick={() => scaleBy(0.85)}>
           −
         </button>
-        <button
-          type="button"
-          className={styles.control}
-          id="zoom-reset-button"
-          onClick={resetView}
-        >
+        <button type="button" className={styles.chip} onClick={resetView}>
           {zoomPercent}%
         </button>
-        <button
-          type="button"
-          className={styles.control}
-          id="zoom-in-button"
-          onClick={() => scaleBy(1.15)}
-        >
+        <button type="button" className={styles.chip} onClick={() => scaleBy(1.15)}>
           +
         </button>
       </div>

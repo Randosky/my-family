@@ -1,13 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
-import { readStoredArchive, replaceArchiveData } from "@archive";
+import { isArchiveData, readStoredArchive, replaceArchiveData } from "@archive";
 import { App } from "./App";
 import "./styles/global.css";
 
 const storedArchive = readStoredArchive();
 
-if (storedArchive) {
+if (storedArchive && isArchiveData(storedArchive)) {
   replaceArchiveData(storedArchive, false);
 }
 

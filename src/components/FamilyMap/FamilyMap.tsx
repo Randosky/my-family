@@ -4,10 +4,10 @@ import {
   getPointsBounds,
   loadYandexMaps,
   type LngLat,
+  type YandexDefaultMarker,
   type YandexMapInstance,
 } from "../../lib/yandexMaps";
 import styles from "./FamilyMap.module.css";
-import clsx from "clsx";
 
 type FamilyMapProps = {
   places: Place[];
@@ -31,42 +31,36 @@ const hasCoordinates = (place: Place): place is MappedPlace => {
 };
 
 /**
- * Собирает DOM-кнопку метки для Яндекс Карты.
+ * Собирает содержимое всплывающего окна места.
  *
  * @param {MappedPlace} place Место с координатами.
- * @param {boolean} isActive Выбрано ли место сейчас.
  * @param {(placeId: string) => void} onSelectPlace Обработчик выбора места.
- * @returns {HTMLButtonElement} Кнопка метки.
+ * @returns {HTMLElement} Узел popup.
  */
-const createMarkerElement = (
+const createPopupContent = (
   place: MappedPlace,
-  isActive: boolean,
   onSelectPlace: (placeId: string) => void,
-): HTMLButtonElement => {
-  const marker = document.createElement("button");
-  marker.type = "button";
-  marker.className = clsx(
-    styles.marker,
-    place.status === "hypothesis" && styles.markerHypothesis,
-    isActive && styles.markerActive,
-  );
-  marker.id = `map-marker-${place.id}`;
-  marker.dataset.placeId = place.id;
-  marker.setAttribute("aria-label", place.name);
+): HTMLElement => {
+  const popup = document.createElement("div");
+  popup.className = styles.popup;
 
-  const dot = document.createElement("span");
-  dot.className = styles.markerDot;
-  const label = document.createElement("span");
-  label.className = styles.markerLabel;
-  label.textContent = place.name;
-  marker.append(dot, label);
-  marker.addEventListener("click", () => onSelectPlace(place.id));
+  const title = document.createElement("strong");
+  title.textContent = place.name;
 
-  return marker;
+  const text = document.createElement("p");
+  text.textContent = place.summary;
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Открыть место";
+  button.addEventListener("click", () => onSelectPlace(place.id));
+
+  popup.append(title, text, button);
+  return popup;
 };
 
 /**
- * Интерактивная Яндекс Карта с метками семейных мест.
+ * Интерактивная Яндекс Карта с метками и всплывающими окнами.
  *
  * @param {FamilyMapProps} props Места, выбранная точка и обработчик выбора.
  * @returns {ReactElement} Контейнер карты.
@@ -78,11 +72,12 @@ export const FamilyMap = ({
 }: FamilyMapProps): ReactElement => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<YandexMapInstance | null>(null);
+  const markersRef = useRef<Map<string, YandexDefaultMarker>>(new Map());
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const apiKey = import.meta.env.VITE_YANDEX_MAPS_API_KEY?.trim() ?? "";
   const mappedPlaces = useMemo(() => places.filter(hasCoordinates), [places]);
 
-  /** Создаёт карту, слои и метки после загрузки JS API. */
+  /** Создаёт карту, слои и метки с popup после загрузки JS API. */
   useEffect(() => {
     const container = containerRef.current;
 
@@ -92,10 +87,14 @@ export const FamilyMap = ({
 
     let cancelled = false;
     let map: YandexMapInstance | null = null;
+    const markers = new Map<string, YandexDefaultMarker>();
 
     const mountMap = async (): Promise<void> => {
       try {
         const ymaps3 = await loadYandexMaps(apiKey);
+        const { YMapDefaultMarker } = await ymaps3.import(
+          "@yandex/ymaps3-default-ui-theme",
+        );
 
         if (cancelled || !containerRef.current) {
           return;
@@ -115,20 +114,31 @@ export const FamilyMap = ({
         );
 
         mappedPlaces.forEach((place) => {
-          map?.addChild(
-            new ymaps3.YMapMarker(
-              {
-                coordinates: [place.lon, place.lat],
-              },
-              createMarkerElement(place, false, onSelectPlace),
-            ),
-          );
+          const marker = new YMapDefaultMarker({
+            coordinates: [place.lon, place.lat],
+            title: place.name,
+            subtitle: place.region,
+            popup: {
+              show: false,
+              position: "top",
+              content: () => createPopupContent(place, onSelectPlace),
+            },
+            onClick: () => {
+              onSelectPlace(place.id);
+              markers.forEach((item, placeId) => {
+                item.update({ popup: { show: placeId === place.id } });
+              });
+            },
+          });
+          markers.set(place.id, marker);
+          map?.addChild(marker);
         });
 
         if (bounds) {
           map.setLocation({ bounds, duration: 0 });
         }
 
+        markersRef.current = markers;
         mapRef.current = map;
         setStatus("ready");
       } catch {
@@ -142,6 +152,7 @@ export const FamilyMap = ({
 
     return () => {
       cancelled = true;
+      markersRef.current = new Map();
       mapRef.current = null;
       map?.destroy();
       container.replaceChildren();
@@ -155,6 +166,10 @@ export const FamilyMap = ({
     if (!map || status !== "ready") {
       return;
     }
+
+    markersRef.current.forEach((marker, placeId) => {
+      marker.update({ popup: { show: placeId === selectedPlaceId } });
+    });
 
     const selected = mappedPlaces.find((place) => place.id === selectedPlaceId);
 
@@ -176,31 +191,6 @@ export const FamilyMap = ({
     }
   }, [mappedPlaces, selectedPlaceId, status]);
 
-  /** Обновляет вид меток без пересоздания карты. */
-  useEffect(() => {
-    const container = containerRef.current;
-
-    if (!container) {
-      return;
-    }
-
-    mappedPlaces.forEach((place) => {
-      const marker = container.querySelector<HTMLButtonElement>(
-        `#map-marker-${place.id}`,
-      );
-
-      if (!marker) {
-        return;
-      }
-
-      marker.className = clsx(
-        styles.marker,
-        place.status === "hypothesis" && styles.markerHypothesis,
-        place.id === selectedPlaceId && styles.markerActive,
-      );
-    });
-  }, [mappedPlaces, selectedPlaceId, status]);
-
   if (!apiKey) {
     return (
       <div className={styles.wrap}>
@@ -218,8 +208,8 @@ export const FamilyMap = ({
       {status === "loading" && <p className={styles.status}>Загружается карта…</p>}
       {status === "error" && (
         <p className={styles.status}>
-          Не удалось загрузить Яндекс Карту. Проверьте ключ и ограничение по HTTP
-          Referer.
+          Не удалось загрузить Яндекс Карту. Проверьте ключ JavaScript API и ограничение
+          по HTTP Referer для family.randosky.ru.
         </p>
       )}
     </div>

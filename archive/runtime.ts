@@ -133,6 +133,49 @@ export const replaceArchiveData = (next: ArchiveData, persist = true): void => {
 };
 
 /**
+ * Проверяет, что значение похоже на снимок архива.
+ *
+ * @param {unknown} value Прочитанные данные.
+ * @returns {boolean} true, если снимок можно использовать.
+ */
+export const isArchiveData = (value: unknown): value is ArchiveData => {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const data = value as ArchiveData;
+  return (
+    Array.isArray(data.people) &&
+    Array.isArray(data.relationships) &&
+    Array.isArray(data.places) &&
+    Array.isArray(data.events) &&
+    Array.isArray(data.artifacts)
+  );
+};
+
+/**
+ * Возвращает исходный снимок архива из файлов репозитория.
+ *
+ * @returns {ArchiveData} Копия исходных данных.
+ */
+export const getSeedArchive = (): ArchiveData => {
+  return structuredClone(seedArchive);
+};
+
+/**
+ * Сбрасывает локальные правки и возвращает исходный архив.
+ *
+ * @returns {void}
+ */
+export const resetArchiveData = (): void => {
+  if (typeof localStorage !== "undefined") {
+    localStorage.removeItem(STORAGE_KEY);
+  }
+
+  replaceArchiveData(getSeedArchive(), false);
+};
+
+/**
  * Читает локально сохранённый архив, если он есть.
  *
  * @returns {ArchiveData | null} Сохранённый снимок либо null.
@@ -149,7 +192,8 @@ export const readStoredArchive = (): ArchiveData | null => {
   }
 
   try {
-    return JSON.parse(raw) as ArchiveData;
+    const parsed: unknown = JSON.parse(raw);
+    return isArchiveData(parsed) ? parsed : null;
   } catch {
     return null;
   }

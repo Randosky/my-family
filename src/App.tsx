@@ -4,6 +4,9 @@ import { AppShell } from "./components/AppShell/AppShell";
 import { ArtifactsPage } from "./pages/ArtifactsPage/ArtifactsPage";
 import { PlacesPage } from "./pages/PlacesPage/PlacesPage";
 import { AdminPage } from "./pages/AdminPage/AdminPage";
+import { OverviewPage } from "./pages/OverviewPage/OverviewPage";
+import { PeoplePage } from "./pages/PeoplePage/PeoplePage";
+import { PersonPage } from "./pages/PersonPage/PersonPage";
 import { SummaryPage } from "./pages/SummaryPage/SummaryPage";
 import { TimelinePage } from "./pages/TimelinePage/TimelinePage";
 import { TreePage } from "./pages/TreePage/TreePage";
@@ -20,9 +23,15 @@ export const App = (): ReactElement => {
       <Routes>
         <Route path="/admin" element={<AdminPage />} />
         <Route element={<AppShell />}>
-          <Route path="/" element={<TreePage />} />
+          <Route path="/" element={<OverviewPage />} />
+          <Route path="/tree" element={<TreePage />} />
+          <Route path="/people" element={<PeoplePage />} />
+          <Route path="/people/:personId" element={<PersonPage />} />
           <Route path="/artifacts" element={<ArtifactsPage />} />
           <Route path="/artifacts/:artifactId" element={<ArtifactsPage />} />
+          <Route path="/photos" element={<ArtifactsPage />} />
+          <Route path="/documents" element={<ArtifactsPage />} />
+          <Route path="/research" element={<ArtifactsPage />} />
           <Route path="/timeline" element={<TimelinePage />} />
           <Route path="/places" element={<PlacesPage />} />
           <Route path="/places/:placeId" element={<PlacesPage />} />

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactElement } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { getLiveArtifact, getLivePerson, getLiveSource } from "@archive";
 import { formatFactStatus } from "../../lib/format";
 import { useArchiveData } from "../../state/useArchiveData";
@@ -23,17 +23,33 @@ const KIND_LABELS = {
 export const ArtifactsPage = (): ReactElement => {
   const archive = useArchiveData();
   const { artifactId } = useParams();
+  const location = useLocation();
   const { setSelectedPersonId } = useArchiveUi();
+  const routeKind =
+    location.pathname === "/photos"
+      ? "photo"
+      : location.pathname === "/documents"
+        ? "document"
+        : location.pathname === "/research"
+          ? "research"
+          : "all";
   const [kind, setKind] = useState<string>("all");
+  const activeKind = routeKind === "all" ? kind : routeKind;
   const selected = artifactId ? getLiveArtifact(artifactId) : undefined;
 
   const visible = useMemo(() => {
-    if (kind === "all") {
+    if (activeKind === "all") {
       return archive.artifacts;
     }
 
-    return archive.artifacts.filter((artifact) => artifact.kind === kind);
-  }, [archive.artifacts, kind]);
+    if (activeKind === "document") {
+      return archive.artifacts.filter((artifact) =>
+        ["document", "card", "letter"].includes(artifact.kind),
+      );
+    }
+
+    return archive.artifacts.filter((artifact) => artifact.kind === activeKind);
+  }, [archive.artifacts, activeKind]);
 
   if (selected) {
     return (
@@ -97,7 +113,7 @@ export const ArtifactsPage = (): ReactElement => {
           <button
             key={value}
             type="button"
-            className={clsx(styles.chip, kind === value && styles.chipActive)}
+            className={clsx(styles.chip, activeKind === value && styles.chipActive)}
             onClick={() => setKind(value)}
           >
             {value === "all" ? "Все" : KIND_LABELS[value as keyof typeof KIND_LABELS]}
